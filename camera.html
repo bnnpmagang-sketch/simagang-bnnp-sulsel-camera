@@ -105,8 +105,8 @@
   <h1>Absensi Kamera SIMAGANG</h1>
 
   <p>
-    Izinkan akses kamera, pastikan wajah terlihat jelas,
-    lalu ambil foto untuk dikirim kembali ke SIMAGANG.
+    Izinkan akses kamera dan lokasi. Pastikan wajah terlihat jelas,
+    lalu ambil foto. Lokasi akan diverifikasi di area BNNP Sulawesi Selatan.
   </p>
 
   <video id="video" autoplay playsinline muted></video>
@@ -175,7 +175,56 @@
 
   let mediaStream = null;
   let photoBase64 = null;
+  let capturedLocation = null;
   let isSending = false;
+
+  // Titik resmi BNNP Sulawesi Selatan, Jalan Manunggal No. 22, Makassar.
+  const LOCATION_OPTIONS = {
+    enableHighAccuracy: true,
+    timeout: 20000,
+    maximumAge: 0
+  };
+
+  function getCurrentLocation() {
+    return new Promise(function (resolve, reject) {
+      if (!navigator.geolocation) {
+        reject(new Error('Browser tidak mendukung GPS/lokasi.'));
+        return;
+      }
+
+      navigator.geolocation.getCurrentPosition(
+        function (position) {
+          const coords = position && position.coords;
+          if (!coords ||
+              !Number.isFinite(coords.latitude) ||
+              !Number.isFinite(coords.longitude) ||
+              !Number.isFinite(coords.accuracy)) {
+            reject(new Error('Data lokasi dari perangkat tidak valid.'));
+            return;
+          }
+
+          resolve({
+            latitude: coords.latitude,
+            longitude: coords.longitude,
+            accuracy: coords.accuracy,
+            timestamp: position.timestamp || Date.now()
+          });
+        },
+        function (error) {
+          let message = 'Lokasi tidak dapat dideteksi.';
+          if (error && error.code === 1) {
+            message = 'Izin lokasi ditolak. Aktifkan izin lokasi untuk halaman kamera.';
+          } else if (error && error.code === 2) {
+            message = 'Sinyal lokasi tidak tersedia. Aktifkan GPS dan coba di area terbuka.';
+          } else if (error && error.code === 3) {
+            message = 'Pendeteksian lokasi terlalu lama. Silakan coba kembali.';
+          }
+          reject(new Error(message));
+        },
+        LOCATION_OPTIONS
+      );
+    });
+  }
 
   // ==========================================
   // 4. VALIDASI ORIGIN GOOGLE APPS SCRIPT
@@ -381,6 +430,7 @@
 
   function retakePhoto() {
     photoBase64 = null;
+    capturedLocation = null;
     isSending = false;
 
     sendBtn.disabled = false;
@@ -398,7 +448,7 @@
   // 10. MENGIRIM FOTO KE SIMAGANG
   // ==========================================
 
-  function sendPhoto() {
+  async function sendPhoto() {
 
     if (isSending) {
       return;
@@ -443,19 +493,29 @@
       isSending = true;
       sendBtn.disabled = true;
 
-      showStatus(
-        'Sedang mengirim foto ke SIMAGANG...'
-      );
+      showStatus('Sedang memeriksa lokasi perangkat...');
 
-      // Mengirim foto ke halaman utama.
+      // Lokasi diminta saat foto akan dikirim agar data tetap aktual.
+      capturedLocation = await getCurrentLocation();
+
+      if (capturedLocation.accuracy > 50) {
+        throw new Error(
+          'Akurasi GPS masih ' + Math.round(capturedLocation.accuracy) +
+          ' meter. Aktifkan GPS dengan akurasi tinggi, lalu coba lagi.'
+        );
+      }
+
+      showStatus('Lokasi terdeteksi. Mengirim foto dan lokasi ke SIMAGANG...');
+
+      // Mengirim foto dan koordinat ke halaman utama.
       // Token login tidak dikirim ke GitHub Pages.
-
       window.opener.postMessage(
         {
           type: 'SIMAGANG_CAMERA_PHOTO',
           nonce: nonce,
           mimeType: 'image/jpeg',
-          base64: photoBase64
+          base64: photoBase64,
+          location: capturedLocation
         },
         returnOrigin
       );
@@ -480,7 +540,7 @@
       sendBtn.disabled = false;
 
       showStatus(
-        'Pengiriman foto gagal: ' + error.message
+        'Absensi belum dikirim: ' + error.message
       );
     }
   }
