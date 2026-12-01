@@ -13,15 +13,20 @@
 
     body {
       margin: 0;
+      min-height: 100vh;
       padding: 20px;
+      display: flex;
+      align-items: center;
+      justify-content: center;
       font-family: Arial, sans-serif;
       background: #f1f5f9;
       color: #0f172a;
     }
 
     main {
+      width: 100%;
       max-width: 560px;
-      margin: 30px auto;
+      margin: 0 auto;
       padding: 24px;
       background: white;
       border-radius: 18px;
@@ -87,11 +92,12 @@
 
     @media (max-width: 600px) {
       body {
+        min-height: 100vh;
         padding: 12px;
       }
 
       main {
-        margin: 10px auto;
+        margin: auto;
         padding: 18px;
       }
     }
@@ -181,7 +187,7 @@
   // Titik resmi BNNP Sulawesi Selatan, Jalan Manunggal No. 22, Makassar.
   const LOCATION_OPTIONS = {
     enableHighAccuracy: true,
-    timeout: 20000,
+    timeout: 60000,
     maximumAge: 0
   };
 
@@ -227,7 +233,7 @@
         } else {
           finish(null, new Error('Lokasi belum berhasil diperoleh. Periksa izin lokasi dan coba di area terbuka.'));
         }
-      }, 30000);
+      }, 60000);
 
       try {
         watchId = navigator.geolocation.watchPosition(
@@ -450,7 +456,7 @@
       stopCamera();
 
       showStatus(
-        'Foto berhasil diambil. Periksa sebelum mengirim.'
+        'Foto berhasil diambil. Periksa sebelum mengirim. Lokasi akan diminta saat foto digunakan.'
       );
 
     } catch (error) {
@@ -536,11 +542,11 @@
       // Lokasi diminta saat foto akan dikirim agar data tetap aktual.
       capturedLocation = await getCurrentLocation();
 
-      if (capturedLocation.accuracy > 50) {
+      if (capturedLocation.accuracy > 100) {
         throw new Error(
           'Akurasi lokasi terbaik yang diperoleh masih ' +
           Math.round(capturedLocation.accuracy) +
-          ' meter. SIMAGANG membutuhkan maksimal 50 meter. Coba dekat jendela atau area terbuka, tunggu beberapa saat, lalu tekan Gunakan Foto Ini kembali. Jika memakai laptop, coba HP yang memiliki GPS.'
+          ' meter. SIMAGANG membutuhkan maksimal 100 meter. Coba dekat jendela atau area terbuka, tunggu beberapa saat, lalu tekan Gunakan Foto Ini kembali. Jika memakai laptop, aktifkan Location Services pada Windows dan izinkan lokasi untuk Microsoft Edge.'
         );
       }
 
