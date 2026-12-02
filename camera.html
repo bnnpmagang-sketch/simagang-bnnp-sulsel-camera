@@ -47,8 +47,11 @@
     video,
     #preview {
       display: block;
-      width: 100%;
+      width: min(100%, 420px);
+      aspect-ratio: 3 / 4;
+      height: min(65vh, 560px);
       max-height: 65vh;
+      margin: 0 auto;
       object-fit: cover;
       background: #0f172a;
       border-radius: 12px;
@@ -348,10 +351,13 @@
             ideal: 'user'
           },
           width: {
-            ideal: 1280
+            ideal: 720
           },
           height: {
-            ideal: 720
+            ideal: 1280
+          },
+          aspectRatio: {
+            ideal: 0.75
           }
         }
       });
@@ -370,7 +376,7 @@
       sendBtn.classList.add('hidden');
 
       showStatus(
-        'Kamera aktif. Pastikan wajah terlihat jelas.'
+        'Kamera aktif dalam bingkai vertikal. Posisikan wajah dan bahu di tengah bingkai.'
       );
 
     } catch (error) {
@@ -408,29 +414,43 @@
     }
 
     try {
-      const maxWidth = 1280;
+      // Hasil akhir selalu portrait 3:4 (960 x 1280).
+      // Jika kamera perangkat mengirim video landscape, ambil crop tengah
+      // berbentuk portrait agar data foto yang dikirim tetap vertikal.
+      const outputWidth = 960;
+      const outputHeight = 1280;
+      const targetRatio = outputWidth / outputHeight;
+      const sourceWidth = video.videoWidth;
+      const sourceHeight = video.videoHeight;
+      const sourceRatio = sourceWidth / sourceHeight;
 
-      const scale = Math.min(
-        1,
-        maxWidth / video.videoWidth
-      );
+      let cropWidth = sourceWidth;
+      let cropHeight = sourceHeight;
+      let cropX = 0;
+      let cropY = 0;
 
-      canvas.width = Math.round(
-        video.videoWidth * scale
-      );
+      if (sourceRatio > targetRatio) {
+        cropWidth = sourceHeight * targetRatio;
+        cropX = (sourceWidth - cropWidth) / 2;
+      } else {
+        cropHeight = sourceWidth / targetRatio;
+        cropY = (sourceHeight - cropHeight) / 2;
+      }
 
-      canvas.height = Math.round(
-        video.videoHeight * scale
-      );
+      canvas.width = outputWidth;
+      canvas.height = outputHeight;
 
       const context = canvas.getContext('2d');
-
       context.drawImage(
         video,
+        cropX,
+        cropY,
+        cropWidth,
+        cropHeight,
         0,
         0,
-        canvas.width,
-        canvas.height
+        outputWidth,
+        outputHeight
       );
 
       const dataUrl = canvas.toDataURL(
@@ -456,7 +476,7 @@
       stopCamera();
 
       showStatus(
-        'Foto berhasil diambil. Periksa sebelum mengirim. Lokasi akan diminta saat foto digunakan.'
+        'Foto portrait berhasil diambil. Periksa hasilnya sebelum mengirim. Lokasi akan diminta saat foto digunakan.'
       );
 
     } catch (error) {
